@@ -5,6 +5,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- SmbServerConfiguration
+  - Added the optional parameters `AutoDisconnectTimeoutInMinutesV1` and
+    `AutoDisconnectTimeoutInSecondsV2`, which are only supported on Windows
+    Server 2025. They throw an exception on any other operating system.
+    Fixes [Issue #453](https://github.com/dsccommunity/ComputerManagementDsc/issues/453).
+
 ### Changed
 
 - `ComputerManagementDsc`
@@ -26,10 +34,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `UserAccountControl`
   - Tests remove parameter type on `Assert-BoundParameter` mocks.
 - SmbServerConfiguration
-  - Fixed setting `AutoDisconnectTimeout` on Windows Server 2025, where the
-    name is ambiguous for `Set-SmbServerConfiguration`. When the old parameter
-    or property does not exist, the value is written and read as
-    `AutoDisconnectTimeoutInMinutesV1`.
+  - `AutoDisconnectTimeout` now throws an exception on Windows Server 2025 that
+    says which parameters to use instead. It already failed there, because
+    `Set-SmbServerConfiguration` no longer has that parameter.
     Fixes [Issue #453](https://github.com/dsccommunity/ComputerManagementDsc/issues/453).
 
 ## [10.0.0] - 2025-01-25

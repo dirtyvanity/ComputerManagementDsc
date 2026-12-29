@@ -7,7 +7,9 @@ class DSC_SmbServerConfiguration : OMI_BaseResource
     [Write, Description("Specifies whether this server announces itself by using browser announcements.")] Boolean AnnounceServer;
     [Write, Description("Specifies the asynchronous credits.")] UInt32 AsynchronousCredits;
     [Write, Description("Enables auditing of SMB version 1 protocol in Windows Event Log.")] Boolean AuditSmb1Access;
-    [Write, Description("Specifies the auto disconnect time-out.")] UInt32 AutoDisconnectTimeout;
+    [Write, Description("Specifies the auto disconnect time-out. Not supported on Windows Server 2025, use AutoDisconnectTimeoutInMinutesV1 and AutoDisconnectTimeoutInSecondsV2 instead.")] UInt32 AutoDisconnectTimeout;
+    [Write, Description("Specifies the auto disconnect time-out V1, in minutes. Only supported on Windows Server 2025.")] UInt32 AutoDisconnectTimeoutInMinutesV1;
+    [Write, Description("Specifies the auto disconnect time-out V2, in seconds. Only supported on Windows Server 2025.")] UInt32 AutoDisconnectTimeoutInSecondsV2;
     [Write, Description("Specifies that the default server shares are shared out.")] Boolean AutoShareServer;
     [Write, Description("Specifies whether the default workstation shares are shared out.")] Boolean AutoShareWorkstation;
     [Write, Description("Specifies the maximum number of cached open files.")] UInt32 CachedOpenLimit;

@@ -46,19 +46,6 @@ function Get-TargetResource
         $smbReturn.Add($smbServerSetting, $smbServer.$smbServerSetting)
     }
 
-    <#
-        Windows Server 2025 replaced AutoDisconnectTimeout with
-        AutoDisconnectTimeoutInMinutesV1 and AutoDisconnectTimeoutInSecondsV2.
-        Read the value in minutes when the old property is not returned, so
-        the current state matches what Set-TargetResource writes.
-    #>
-    if ($null -ne $smbServer -and
-        $null -eq $smbServer.PSObject.Properties['AutoDisconnectTimeout'] -and
-        $null -ne $smbServer.PSObject.Properties['AutoDisconnectTimeoutInMinutesV1'])
-    {
-        $smbReturn['AutoDisconnectTimeout'] = $smbServer.AutoDisconnectTimeoutInMinutesV1
-    }
-
     return $smbReturn
 }
 
@@ -82,7 +69,14 @@ function Get-TargetResource
         Enables auditing of SMB version 1 protocol in Windows Event Log.
 
     .PARAMETER AutoDisconnectTimeout
-        Specifies the auto disconnect time-out.
+        Specifies the auto disconnect time-out. Not supported on Windows Server 2025,
+        use AutoDisconnectTimeoutInMinutesV1 and AutoDisconnectTimeoutInSecondsV2 instead.
+
+    .PARAMETER AutoDisconnectTimeoutInMinutesV1
+        Specifies the auto disconnect time-out V1, in minutes. Only supported on Windows Server 2025.
+
+    .PARAMETER AutoDisconnectTimeoutInSecondsV2
+        Specifies the auto disconnect time-out V2, in seconds. Only supported on Windows Server 2025.
 
     .PARAMETER AutoShareServer
         Specifies that the default server shares are shared out.
@@ -224,6 +218,14 @@ function Set-TargetResource
         [Parameter()]
         [System.Uint32]
         $AutoDisconnectTimeout,
+
+        [Parameter()]
+        [System.Uint32]
+        $AutoDisconnectTimeoutInMinutesV1,
+
+        [Parameter()]
+        [System.Uint32]
+        $AutoDisconnectTimeoutInSecondsV2,
 
         [Parameter()]
         [System.Boolean]
@@ -374,29 +376,10 @@ function Set-TargetResource
         $ValidateTargetName
     )
 
+    Assert-AutoDisconnectTimeoutParameter -BoundParameters $PSBoundParameters
+
     $null = $PSBoundParameters.Remove('IsSingleInstance')
     $null = $PSBoundParameters.Add('Confirm', $false)
-
-    <#
-        Windows Server 2025 replaced the parameter AutoDisconnectTimeout of
-        Set-SmbServerConfiguration with AutoDisconnectTimeoutInMinutesV1 and
-        AutoDisconnectTimeoutInSecondsV2, so the name AutoDisconnectTimeout is
-        ambiguous there. The old parameter was in minutes, so pass the value
-        as AutoDisconnectTimeoutInMinutesV1 when the cmdlet has that parameter
-        and not the old one.
-    #>
-    if ($PSBoundParameters.ContainsKey('AutoDisconnectTimeout'))
-    {
-        $setSmbServerConfigurationCommand = Get-Command -Name 'Set-SmbServerConfiguration' -ErrorAction 'SilentlyContinue'
-
-        if ($setSmbServerConfigurationCommand -and
-            -not $setSmbServerConfigurationCommand.Parameters.ContainsKey('AutoDisconnectTimeout') -and
-            $setSmbServerConfigurationCommand.Parameters.ContainsKey('AutoDisconnectTimeoutInMinutesV1'))
-        {
-            $null = $PSBoundParameters.Remove('AutoDisconnectTimeout')
-            $null = $PSBoundParameters.Add('AutoDisconnectTimeoutInMinutesV1', $AutoDisconnectTimeout)
-        }
-    }
 
     Write-Verbose -Message ($script:localizedData.UpdatingProperties)
 
@@ -423,7 +406,14 @@ function Set-TargetResource
         Enables auditing of SMB version 1 protocol in Windows Event Log.
 
     .PARAMETER AutoDisconnectTimeout
-        Specifies the auto disconnect time-out.
+        Specifies the auto disconnect time-out. Not supported on Windows Server 2025,
+        use AutoDisconnectTimeoutInMinutesV1 and AutoDisconnectTimeoutInSecondsV2 instead.
+
+    .PARAMETER AutoDisconnectTimeoutInMinutesV1
+        Specifies the auto disconnect time-out V1, in minutes. Only supported on Windows Server 2025.
+
+    .PARAMETER AutoDisconnectTimeoutInSecondsV2
+        Specifies the auto disconnect time-out V2, in seconds. Only supported on Windows Server 2025.
 
     .PARAMETER AutoShareServer
         Specifies that the default server shares are shared out.
@@ -566,6 +556,14 @@ function Test-TargetResource
         [Parameter()]
         [System.Uint32]
         $AutoDisconnectTimeout,
+
+        [Parameter()]
+        [System.Uint32]
+        $AutoDisconnectTimeoutInMinutesV1,
+
+        [Parameter()]
+        [System.Uint32]
+        $AutoDisconnectTimeoutInSecondsV2,
 
         [Parameter()]
         [System.Boolean]
@@ -718,6 +716,8 @@ function Test-TargetResource
 
     Write-Verbose -Message ($script:localizedData.TestTargetResourceMessage)
 
+    Assert-AutoDisconnectTimeoutParameter -BoundParameters $PSBoundParameters
+
     $resourceCompliant = $true
 
     $currentSmbServerConfiguration = Get-TargetResource -IsSingleInstance Yes
@@ -737,4 +737,58 @@ function Test-TargetResource
     }
 
     return $resourceCompliant
+}
+
+<#
+    .SYNOPSIS
+        Throws an exception if an auto disconnect time-out parameter is used that
+        the cmdlet Set-SmbServerConfiguration does not have on this operating system.
+
+    .PARAMETER BoundParameters
+        Specifies the parameters that were passed to the resource.
+
+    .NOTES
+        Windows Server 2025 replaced the parameter AutoDisconnectTimeout of
+        Set-SmbServerConfiguration with AutoDisconnectTimeoutInMinutesV1 and
+        AutoDisconnectTimeoutInSecondsV2.
+#>
+function Assert-AutoDisconnectTimeoutParameter
+{
+    [CmdletBinding()]
+    param
+    (
+        [Parameter(Mandatory = $true)]
+        [System.Collections.Hashtable]
+        $BoundParameters
+    )
+
+    $autoDisconnectTimeoutParameters = @(
+        'AutoDisconnectTimeout'
+        'AutoDisconnectTimeoutInMinutesV1'
+        'AutoDisconnectTimeoutInSecondsV2'
+    ) | Where-Object -FilterScript { $BoundParameters.ContainsKey($_) }
+
+    if (-not $autoDisconnectTimeoutParameters)
+    {
+        return
+    }
+
+    $supportedParameters = (Get-Command -Name 'Set-SmbServerConfiguration' -ErrorAction 'Stop').Parameters
+
+    foreach ($parameterName in $autoDisconnectTimeoutParameters)
+    {
+        if (-not $supportedParameters.ContainsKey($parameterName))
+        {
+            if ($parameterName -eq 'AutoDisconnectTimeout')
+            {
+                $errorMessage = $script:localizedData.AutoDisconnectTimeoutNotSupported
+            }
+            else
+            {
+                $errorMessage = $script:localizedData.AutoDisconnectTimeoutVersionNotSupported -f $parameterName
+            }
+
+            New-ArgumentException -ArgumentName $parameterName -Message $errorMessage
+        }
+    }
 }

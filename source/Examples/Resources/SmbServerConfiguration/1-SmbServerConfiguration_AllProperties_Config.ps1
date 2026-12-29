@@ -21,6 +21,9 @@
     .DESCRIPTION
         This example configures all supported SMB Server settings for a node
         to ensure they are set to known values.
+
+        On Windows Server 2025, replace AutoDisconnectTimeout with
+        AutoDisconnectTimeoutInMinutesV1 and AutoDisconnectTimeoutInSecondsV2.
 #>
 Configuration SmbServerConfiguration_AllProperties_Config
 {

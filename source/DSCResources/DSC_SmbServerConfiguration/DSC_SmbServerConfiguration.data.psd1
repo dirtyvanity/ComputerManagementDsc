@@ -5,6 +5,8 @@
         'AsynchronousCredits'
         'AuditSmb1Access'
         'AutoDisconnectTimeout'
+        'AutoDisconnectTimeoutInMinutesV1'
+        'AutoDisconnectTimeoutInSecondsV2'
         'AutoShareServer'
         'AutoShareWorkstation'
         'CachedOpenLimit'
