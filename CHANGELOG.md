@@ -9,8 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - SmbServerConfiguration
   - Added the optional parameters `AutoDisconnectTimeoutInMinutesV1` and
-    `AutoDisconnectTimeoutInSecondsV2`, which are only supported on Windows
-    Server 2025. They throw an exception on any other operating system.
+    `AutoDisconnectTimeoutInSecondsV2` for Windows Server 2025. They throw an
+    exception on Windows Server 2022 and older.
     Fixes [Issue #453](https://github.com/dsccommunity/ComputerManagementDsc/issues/453).
 
 ### Changed

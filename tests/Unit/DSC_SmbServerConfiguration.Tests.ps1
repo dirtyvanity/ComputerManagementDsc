@@ -75,7 +75,6 @@ Describe 'DSC_SmbServerConfiguration\Get-TargetResource' -Tag 'Get' {
                 $SmbServerConfiguration.AnnounceServer | Should -Not -BeNullOrEmpty
                 $SmbServerConfiguration.AsynchronousCredits | Should -Not -BeNullOrEmpty
                 $SmbServerConfiguration.AuditSmb1Access | Should -Not -BeNullOrEmpty
-                $SmbServerConfiguration.AutoDisconnectTimeout | Should -Not -BeNullOrEmpty
                 $SmbServerConfiguration.AutoShareServer | Should -Not -BeNullOrEmpty
                 $SmbServerConfiguration.AutoShareWorkstation | Should -Not -BeNullOrEmpty
                 $SmbServerConfiguration.CachedOpenLimit | Should -Not -BeNullOrEmpty
@@ -172,6 +171,8 @@ Describe 'DSC_SmbServerConfiguration\Get-TargetResource' -Tag 'Get' {
 Describe 'DSC_SmbServerConfiguration\Test-TargetResource' -Tag 'Test' {
     Context 'When the SMB Server is in the desired state' {
         BeforeAll {
+            Mock -CommandName Assert-AutoDisconnectTimeoutParameter
+
             Mock -CommandName Get-SmbServerConfiguration {
                 return @{
                     AnnounceComment                 = ''
@@ -451,6 +452,8 @@ Describe 'DSC_SmbServerConfiguration\Test-TargetResource' -Tag 'Test' {
         }
 
         BeforeAll {
+            Mock -CommandName Assert-AutoDisconnectTimeoutParameter
+
             Mock -CommandName Get-SmbServerConfiguration {
                 return @{
                     AnnounceComment                 = ''
@@ -536,6 +539,8 @@ Describe 'DSC_SmbServerConfiguration\Test-TargetResource' -Tag 'Test' {
                         [System.Management.Automation.SwitchParameter]
                         $Confirm
                     )
+
+                    return
                 }
             }
 
@@ -617,6 +622,8 @@ Describe 'DSC_SmbServerConfiguration\Test-TargetResource' -Tag 'Test' {
                         [System.Management.Automation.SwitchParameter]
                         $Confirm
                     )
+
+                    return
                 }
             }
 
@@ -698,10 +705,6 @@ Describe 'DSC_SmbServerConfiguration\Set-TargetResource' -Tag 'Set' {
                 @{
                     smbSetting = 'AuditSmb1Access'
                     newValue   = $true
-                }
-                @{
-                    smbSetting = 'AutoDisconnectTimeout'
-                    newValue   = 30
                 }
                 @{
                     smbSetting = 'AutoShareServer'
@@ -944,6 +947,8 @@ Describe 'DSC_SmbServerConfiguration\Set-TargetResource' -Tag 'Set' {
                         [System.Management.Automation.SwitchParameter]
                         $Confirm
                     )
+
+                    return
                 }
             }
 
@@ -1018,6 +1023,8 @@ Describe 'DSC_SmbServerConfiguration\Set-TargetResource' -Tag 'Set' {
                         [System.Management.Automation.SwitchParameter]
                         $Confirm
                     )
+
+                    return
                 }
             }
 

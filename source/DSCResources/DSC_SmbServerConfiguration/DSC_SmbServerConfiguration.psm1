@@ -69,14 +69,17 @@ function Get-TargetResource
         Enables auditing of SMB version 1 protocol in Windows Event Log.
 
     .PARAMETER AutoDisconnectTimeout
-        Specifies the auto disconnect time-out. Not supported on Windows Server 2025,
-        use AutoDisconnectTimeoutInMinutesV1 and AutoDisconnectTimeoutInSecondsV2 instead.
+        Specifies the auto disconnect time-out. Only supported on Windows Server 2022
+        and older. On Windows Server 2025 use AutoDisconnectTimeoutInMinutesV1 and
+        AutoDisconnectTimeoutInSecondsV2 instead.
 
     .PARAMETER AutoDisconnectTimeoutInMinutesV1
-        Specifies the auto disconnect time-out V1, in minutes. Only supported on Windows Server 2025.
+        Specifies the auto disconnect time-out V1, in minutes. Not supported on Windows
+        Server 2022 and older.
 
     .PARAMETER AutoDisconnectTimeoutInSecondsV2
-        Specifies the auto disconnect time-out V2, in seconds. Only supported on Windows Server 2025.
+        Specifies the auto disconnect time-out V2, in seconds. Not supported on Windows
+        Server 2022 and older.
 
     .PARAMETER AutoShareServer
         Specifies that the default server shares are shared out.
@@ -406,14 +409,17 @@ function Set-TargetResource
         Enables auditing of SMB version 1 protocol in Windows Event Log.
 
     .PARAMETER AutoDisconnectTimeout
-        Specifies the auto disconnect time-out. Not supported on Windows Server 2025,
-        use AutoDisconnectTimeoutInMinutesV1 and AutoDisconnectTimeoutInSecondsV2 instead.
+        Specifies the auto disconnect time-out. Only supported on Windows Server 2022
+        and older. On Windows Server 2025 use AutoDisconnectTimeoutInMinutesV1 and
+        AutoDisconnectTimeoutInSecondsV2 instead.
 
     .PARAMETER AutoDisconnectTimeoutInMinutesV1
-        Specifies the auto disconnect time-out V1, in minutes. Only supported on Windows Server 2025.
+        Specifies the auto disconnect time-out V1, in minutes. Not supported on Windows
+        Server 2022 and older.
 
     .PARAMETER AutoDisconnectTimeoutInSecondsV2
-        Specifies the auto disconnect time-out V2, in seconds. Only supported on Windows Server 2025.
+        Specifies the auto disconnect time-out V2, in seconds. Not supported on Windows
+        Server 2022 and older.
 
     .PARAMETER AutoShareServer
         Specifies that the default server shares are shared out.
@@ -748,9 +754,10 @@ function Test-TargetResource
         Specifies the parameters that were passed to the resource.
 
     .NOTES
-        Windows Server 2025 replaced the parameter AutoDisconnectTimeout of
-        Set-SmbServerConfiguration with AutoDisconnectTimeoutInMinutesV1 and
-        AutoDisconnectTimeoutInSecondsV2.
+        Windows Server 2022 and older have the parameter AutoDisconnectTimeout.
+        Windows Server 2025 has AutoDisconnectTimeoutInMinutesV1 and
+        AutoDisconnectTimeoutInSecondsV2 instead. The parameters of the cmdlet are
+        checked because other Windows versions can have the new parameters too.
 #>
 function Assert-AutoDisconnectTimeoutParameter
 {
