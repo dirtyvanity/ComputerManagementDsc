@@ -46,6 +46,101 @@ BeforeAll {
     $PSDefaultParameterValues['InModuleScope:ModuleName'] = $script:dscResourceName
     $PSDefaultParameterValues['Mock:ModuleName'] = $script:dscResourceName
     $PSDefaultParameterValues['Should:ModuleName'] = $script:dscResourceName
+
+    $script:stubWindowsServer2022 = {
+        <#
+            .SYNOPSIS
+                Stub for Set-SmbServerConfiguration on Windows Server 2022 and older.
+
+            .DESCRIPTION
+                Has the parameters of Windows Server 2022 and older that the tests use, so the
+                tests do not depend on the operating system they run on.
+
+            .PARAMETER AutoDisconnectTimeout
+                Specifies the auto disconnect time-out.
+
+            .PARAMETER EnableSMB1Protocol
+                Specifies whether the SMB1 protocol is enabled.
+
+            .PARAMETER Confirm
+                Specifies whether to ask for confirmation.
+
+            .EXAMPLE
+                Set-SmbServerConfiguration -AutoDisconnectTimeout 15 -Confirm:$false
+        #>
+        function script:Set-SmbServerConfiguration
+        {
+            [CmdletBinding()]
+            [OutputType()]
+            param
+            (
+                [Parameter()]
+                [System.UInt32]
+                $AutoDisconnectTimeout,
+
+                [Parameter()]
+                [System.Boolean]
+                $EnableSMB1Protocol,
+
+                [Parameter()]
+                [System.Management.Automation.SwitchParameter]
+                $Confirm
+            )
+
+            return
+        }
+    }
+
+    $script:stubWindowsServer2025 = {
+        <#
+            .SYNOPSIS
+                Stub for Set-SmbServerConfiguration on Windows Server 2025.
+
+            .DESCRIPTION
+                Has the parameters of Windows Server 2025 that the tests use, so the
+                tests do not depend on the operating system they run on.
+
+            .PARAMETER AutoDisconnectTimeoutInMinutesV1
+                Specifies the auto disconnect time-out V1, in minutes.
+
+            .PARAMETER AutoDisconnectTimeoutInSecondsV2
+                Specifies the auto disconnect time-out V2, in seconds.
+
+            .PARAMETER EnableSMB1Protocol
+                Specifies whether the SMB1 protocol is enabled.
+
+            .PARAMETER Confirm
+                Specifies whether to ask for confirmation.
+
+            .EXAMPLE
+                Set-SmbServerConfiguration -AutoDisconnectTimeoutInMinutesV1 15 -Confirm:$false
+        #>
+        function script:Set-SmbServerConfiguration
+        {
+            [CmdletBinding()]
+            [OutputType()]
+            param
+            (
+                [Parameter()]
+                [System.UInt32]
+                $AutoDisconnectTimeoutInMinutesV1,
+
+                [Parameter()]
+                [System.UInt32]
+                $AutoDisconnectTimeoutInSecondsV2,
+
+                [Parameter()]
+                [System.Boolean]
+                $EnableSMB1Protocol,
+
+                [Parameter()]
+                [System.Management.Automation.SwitchParameter]
+                $Confirm
+            )
+
+            return
+        }
+    }
 }
 
 AfterAll {
@@ -516,33 +611,59 @@ Describe 'DSC_SmbServerConfiguration\Test-TargetResource' -Tag 'Test' {
         }
     }
 
-    Context 'When Set-SmbServerConfiguration has the parameters of Windows Server 2022 and older' {
+    Context 'When Set-SmbServerConfiguration is not available and no auto disconnect time-out is specified' {
         BeforeAll {
-            <#
-                Stub with the parameters of Windows Server 2022 and older, so the
-                test does not depend on the operating system it runs on.
-            #>
-            InModuleScope -ScriptBlock {
-                function script:Set-SmbServerConfiguration
-                {
-                    param
-                    (
-                        [Parameter()]
-                        [System.UInt32]
-                        $AutoDisconnectTimeout,
-
-                        [Parameter()]
-                        [System.Boolean]
-                        $EnableSMB1Protocol,
-
-                        [Parameter()]
-                        [System.Management.Automation.SwitchParameter]
-                        $Confirm
-                    )
-
-                    return
+            Mock -CommandName Get-SmbServerConfiguration -MockWith {
+                return [PSCustomObject] @{
+                    EnableSMB1Protocol = $true
                 }
             }
+
+            Mock -CommandName Get-Command -ParameterFilter {
+                $Name -eq 'Set-SmbServerConfiguration'
+            } -MockWith {
+                throw 'The term Set-SmbServerConfiguration is not recognized.'
+            }
+        }
+
+        It 'Should return true without looking for Set-SmbServerConfiguration' {
+            InModuleScope -ScriptBlock {
+                Set-StrictMode -Version 1.0
+
+                Test-TargetResource -IsSingleInstance 'Yes' -EnableSMB1Protocol $true | Should -BeTrue
+            }
+
+            Should -Invoke -CommandName Get-Command -ParameterFilter {
+                $Name -eq 'Set-SmbServerConfiguration'
+            } -Exactly -Times 0 -Scope It
+        }
+    }
+
+    Context 'When Set-SmbServerConfiguration has the parameters of Windows Server 2022 and older' {
+        BeforeDiscovery {
+            $timeoutTestCases = @(
+                @{
+                    value    = 15
+                    expected = $true
+                }
+                @{
+                    value    = 30
+                    expected = $false
+                }
+            )
+
+            $unsupportedParameterTestCases = @(
+                @{
+                    parameterName = 'AutoDisconnectTimeoutInMinutesV1'
+                }
+                @{
+                    parameterName = 'AutoDisconnectTimeoutInSecondsV2'
+                }
+            )
+        }
+
+        BeforeAll {
+            InModuleScope -ScriptBlock $script:stubWindowsServer2022
 
             Mock -CommandName Get-SmbServerConfiguration -MockWith {
                 return [PSCustomObject] @{
@@ -557,16 +678,7 @@ Describe 'DSC_SmbServerConfiguration\Test-TargetResource' -Tag 'Test' {
             }
         }
 
-        It 'Should return <expected> when AutoDisconnectTimeout is <value>' -ForEach @(
-            @{
-                value    = 15
-                expected = $true
-            }
-            @{
-                value    = 30
-                expected = $false
-            }
-        ) {
+        It 'Should return <expected> for AutoDisconnectTimeout <value>' -ForEach $timeoutTestCases {
             InModuleScope -Parameters $_ -ScriptBlock {
                 Set-StrictMode -Version 1.0
 
@@ -574,17 +686,8 @@ Describe 'DSC_SmbServerConfiguration\Test-TargetResource' -Tag 'Test' {
             }
         }
 
-        It 'Should throw the correct error when <parameterName> is used' -ForEach @(
-            @{
-                parameterName = 'AutoDisconnectTimeoutInMinutesV1'
-            }
-            @{
-                parameterName = 'AutoDisconnectTimeoutInSecondsV2'
-            }
-        ) {
+        It 'Should throw the correct error for <parameterName>' -ForEach $unsupportedParameterTestCases {
             InModuleScope -Parameters $_ -ScriptBlock {
-                Set-StrictMode -Version 1.0
-
                 $caseParams = @{
                     IsSingleInstance = 'Yes'
                     $parameterName   = 0
@@ -593,39 +696,38 @@ Describe 'DSC_SmbServerConfiguration\Test-TargetResource' -Tag 'Test' {
                 $errorMessage = $script:localizedData.AutoDisconnectTimeoutVersionNotSupported -f $parameterName
                 $errorMessage | Should -Not -BeNullOrEmpty
 
-                { Test-TargetResource @caseParams } | Should -Throw -ExpectedMessage ($errorMessage + '*')
+                {
+                    Set-StrictMode -Version 1.0
+
+                    Test-TargetResource @caseParams
+                } | Should -Throw -ExpectedMessage ($errorMessage + '*')
             }
         }
     }
 
     Context 'When Set-SmbServerConfiguration has the parameters of Windows Server 2025' {
-        BeforeAll {
-            # Stub with the parameters of Windows Server 2025.
-            InModuleScope -ScriptBlock {
-                function script:Set-SmbServerConfiguration
-                {
-                    param
-                    (
-                        [Parameter()]
-                        [System.UInt32]
-                        $AutoDisconnectTimeoutInMinutesV1,
-
-                        [Parameter()]
-                        [System.UInt32]
-                        $AutoDisconnectTimeoutInSecondsV2,
-
-                        [Parameter()]
-                        [System.Boolean]
-                        $EnableSMB1Protocol,
-
-                        [Parameter()]
-                        [System.Management.Automation.SwitchParameter]
-                        $Confirm
-                    )
-
-                    return
+        BeforeDiscovery {
+            $timeoutTestCases = @(
+                @{
+                    minutes  = 0
+                    seconds  = 900
+                    expected = $true
                 }
-            }
+                @{
+                    minutes  = 15
+                    seconds  = 900
+                    expected = $false
+                }
+                @{
+                    minutes  = 0
+                    seconds  = 0
+                    expected = $false
+                }
+            )
+        }
+
+        BeforeAll {
+            InModuleScope -ScriptBlock $script:stubWindowsServer2025
 
             Mock -CommandName Get-SmbServerConfiguration -MockWith {
                 return [PSCustomObject] @{
@@ -641,44 +743,28 @@ Describe 'DSC_SmbServerConfiguration\Test-TargetResource' -Tag 'Test' {
             }
         }
 
-        It 'Should return <expected> when the minutes are <minutes> and the seconds are <seconds>' -ForEach @(
-            @{
-                minutes  = 0
-                seconds  = 900
-                expected = $true
-            }
-            @{
-                minutes  = 15
-                seconds  = 900
-                expected = $false
-            }
-            @{
-                minutes  = 0
-                seconds  = 0
-                expected = $false
-            }
-        ) {
+        It 'Should return <expected> for <minutes> minutes and <seconds> seconds' -ForEach $timeoutTestCases {
             InModuleScope -Parameters $_ -ScriptBlock {
-                Set-StrictMode -Version 1.0
-
                 $caseParams = @{
                     IsSingleInstance                 = 'Yes'
                     AutoDisconnectTimeoutInMinutesV1 = $minutes
                     AutoDisconnectTimeoutInSecondsV2 = $seconds
                 }
 
+                Set-StrictMode -Version 1.0
+
                 Test-TargetResource @caseParams | Should -Be $expected
             }
         }
 
-        It 'Should throw the correct error when AutoDisconnectTimeout is used' {
+        It 'Should throw the correct error for AutoDisconnectTimeout' {
             InModuleScope -ScriptBlock {
-                Set-StrictMode -Version 1.0
-
                 $errorMessage = $script:localizedData.AutoDisconnectTimeoutNotSupported
                 $errorMessage | Should -Not -BeNullOrEmpty
 
                 {
+                    Set-StrictMode -Version 1.0
+
                     Test-TargetResource -IsSingleInstance 'Yes' -AutoDisconnectTimeout 0
                 } | Should -Throw -ExpectedMessage ($errorMessage + '*')
             }
@@ -925,32 +1011,19 @@ Describe 'DSC_SmbServerConfiguration\Set-TargetResource' -Tag 'Set' {
     }
 
     Context 'When Set-SmbServerConfiguration has the parameters of Windows Server 2022 and older' {
-        BeforeAll {
-            <#
-                Stub with the parameters of Windows Server 2022 and older, so the
-                test does not depend on the operating system it runs on.
-            #>
-            InModuleScope -ScriptBlock {
-                function script:Set-SmbServerConfiguration
-                {
-                    param
-                    (
-                        [Parameter()]
-                        [System.UInt32]
-                        $AutoDisconnectTimeout,
-
-                        [Parameter()]
-                        [System.Boolean]
-                        $EnableSMB1Protocol,
-
-                        [Parameter()]
-                        [System.Management.Automation.SwitchParameter]
-                        $Confirm
-                    )
-
-                    return
+        BeforeDiscovery {
+            $unsupportedParameterTestCases = @(
+                @{
+                    parameterName = 'AutoDisconnectTimeoutInMinutesV1'
                 }
-            }
+                @{
+                    parameterName = 'AutoDisconnectTimeoutInSecondsV2'
+                }
+            )
+        }
+
+        BeforeAll {
+            InModuleScope -ScriptBlock $script:stubWindowsServer2022
 
             Mock -CommandName Set-SmbServerConfiguration
         }
@@ -973,17 +1046,8 @@ Describe 'DSC_SmbServerConfiguration\Set-TargetResource' -Tag 'Set' {
             } -Exactly -Times 1 -Scope It
         }
 
-        It 'Should throw the correct error when <parameterName> is used' -ForEach @(
-            @{
-                parameterName = 'AutoDisconnectTimeoutInMinutesV1'
-            }
-            @{
-                parameterName = 'AutoDisconnectTimeoutInSecondsV2'
-            }
-        ) {
+        It 'Should throw the correct error for <parameterName>' -ForEach $unsupportedParameterTestCases {
             InModuleScope -Parameters $_ -ScriptBlock {
-                Set-StrictMode -Version 1.0
-
                 $caseParams = @{
                     IsSingleInstance = 'Yes'
                     $parameterName   = 0
@@ -992,7 +1056,11 @@ Describe 'DSC_SmbServerConfiguration\Set-TargetResource' -Tag 'Set' {
                 $errorMessage = $script:localizedData.AutoDisconnectTimeoutVersionNotSupported -f $parameterName
                 $errorMessage | Should -Not -BeNullOrEmpty
 
-                { Set-TargetResource @caseParams } | Should -Throw -ExpectedMessage ($errorMessage + '*')
+                {
+                    Set-StrictMode -Version 1.0
+
+                    Set-TargetResource @caseParams
+                } | Should -Throw -ExpectedMessage ($errorMessage + '*')
             }
 
             Should -Invoke -CommandName Set-SmbServerConfiguration -Exactly -Times 0 -Scope It
@@ -1000,33 +1068,21 @@ Describe 'DSC_SmbServerConfiguration\Set-TargetResource' -Tag 'Set' {
     }
 
     Context 'When Set-SmbServerConfiguration has the parameters of Windows Server 2025' {
-        BeforeAll {
-            # Stub with the parameters of Windows Server 2025.
-            InModuleScope -ScriptBlock {
-                function script:Set-SmbServerConfiguration
-                {
-                    param
-                    (
-                        [Parameter()]
-                        [System.UInt32]
-                        $AutoDisconnectTimeoutInMinutesV1,
-
-                        [Parameter()]
-                        [System.UInt32]
-                        $AutoDisconnectTimeoutInSecondsV2,
-
-                        [Parameter()]
-                        [System.Boolean]
-                        $EnableSMB1Protocol,
-
-                        [Parameter()]
-                        [System.Management.Automation.SwitchParameter]
-                        $Confirm
-                    )
-
-                    return
+        BeforeDiscovery {
+            $parameterTestCases = @(
+                @{
+                    parameterName      = 'AutoDisconnectTimeoutInMinutesV1'
+                    otherParameterName = 'AutoDisconnectTimeoutInSecondsV2'
                 }
-            }
+                @{
+                    parameterName      = 'AutoDisconnectTimeoutInSecondsV2'
+                    otherParameterName = 'AutoDisconnectTimeoutInMinutesV1'
+                }
+            )
+        }
+
+        BeforeAll {
+            InModuleScope -ScriptBlock $script:stubWindowsServer2025
 
             Mock -CommandName Set-SmbServerConfiguration
         }
@@ -1037,23 +1093,14 @@ Describe 'DSC_SmbServerConfiguration\Set-TargetResource' -Tag 'Set' {
             }
         }
 
-        It 'Should call Set-SmbServerConfiguration with only <parameterName>' -ForEach @(
-            @{
-                parameterName      = 'AutoDisconnectTimeoutInMinutesV1'
-                otherParameterName = 'AutoDisconnectTimeoutInSecondsV2'
-            }
-            @{
-                parameterName      = 'AutoDisconnectTimeoutInSecondsV2'
-                otherParameterName = 'AutoDisconnectTimeoutInMinutesV1'
-            }
-        ) {
+        It 'Should call Set-SmbServerConfiguration with only <parameterName>' -ForEach $parameterTestCases {
             InModuleScope -Parameters $_ -ScriptBlock {
-                Set-StrictMode -Version 1.0
-
                 $caseParams = @{
                     IsSingleInstance = 'Yes'
                     $parameterName   = 0
                 }
+
+                Set-StrictMode -Version 1.0
 
                 $null = Set-TargetResource @caseParams
             }
@@ -1077,14 +1124,14 @@ Describe 'DSC_SmbServerConfiguration\Set-TargetResource' -Tag 'Set' {
             } -Exactly -Times 1 -Scope It
         }
 
-        It 'Should throw the correct error when AutoDisconnectTimeout is used' {
+        It 'Should throw the correct error for AutoDisconnectTimeout' {
             InModuleScope -ScriptBlock {
-                Set-StrictMode -Version 1.0
-
                 $errorMessage = $script:localizedData.AutoDisconnectTimeoutNotSupported
                 $errorMessage | Should -Not -BeNullOrEmpty
 
                 {
+                    Set-StrictMode -Version 1.0
+
                     Set-TargetResource -IsSingleInstance 'Yes' -AutoDisconnectTimeout 0
                 } | Should -Throw -ExpectedMessage ($errorMessage + '*')
             }

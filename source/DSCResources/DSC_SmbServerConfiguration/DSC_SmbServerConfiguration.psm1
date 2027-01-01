@@ -762,6 +762,7 @@ function Test-TargetResource
 function Assert-AutoDisconnectTimeoutParameter
 {
     [CmdletBinding()]
+    [OutputType()]
     param
     (
         [Parameter(Mandatory = $true)]
